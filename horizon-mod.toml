@@ -1,6 +1,6 @@
 id = "share"
 name = "Share"
-version = "0.2.2"
+version = "0.3.0"
 description = "Co-op comforts: loot for each player near, revive instead of death, throw items to a friend, pets for both, team hit."
 authors = ["ameliiom"]
 license = "MIT"
@@ -10,7 +10,7 @@ capabilities = ["registries"]
 
 [dependencies]
 # The shared code of ameliiom's mods (settings, comforts, inventory, outline, ...).
-kit = "^0.1"
+kit = "^0.1.2"
 
 [native]
 game = "26.3"

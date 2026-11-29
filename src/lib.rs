@@ -3,8 +3,10 @@
 //! - **The rules** (`rules.rs` for loot, `coop.rs` for the rest): every decision on plain values, unit tested.
 //! - **World** (`world.rs`): the clock and the players, read one way for all parts.
 //! - **Loot** (`loot.rs`): a mob's drops and experience once for each player near.
+//! - **Chests** (`chests.rs`): a structure chest rolls once more for each other player who opens it.
 //! - **Revive** (`revive.rs`): down for 30 s instead of dead while a friend can come.
 //! - **Throw** (`throw.rs`): Q while looking at a friend hands them the item.
+//! - **Respawn** (`respawn.rs`): died near a friend, back beside them instead of at the bed.
 //! - **Pets** (`pets.rs`): a friend's pets obey you too; team hit on a mob a friend just hit.
 // Kit (ameliiom/kit), the shared code: the installed Kit mod, or its source in place for
 // local builds (`kit_local`, horizon-mods/.cargo/config.toml).
@@ -14,9 +16,11 @@
 mod kit;
 #[cfg(not(kit_local))]
 use ::kit;
+mod chests;
 pub mod coop;
 mod loot;
 mod pets;
+mod respawn;
 mod revive;
 pub mod rules;
 mod throw;
@@ -25,11 +29,12 @@ mod world;
 use mod_api::{
     AttackEntityEvent, EntityInteractEvent, EntityJoinLevelEvent, EntityLeaveLevelEvent, EntityTameEvent, Flow,
     Hooks, Host, HostSide, InteractionResult, ItemTossEvent, LevelRandomHost, LivingDamagePostEvent,
-    LivingDamagePreEvent, LivingDeathEvent, LivingDropsEvent, LivingExperienceDropEvent, PlayerLoggedOutEvent, Registrar,
+    LivingDamagePreEvent, LivingDeathEvent, LivingDeathPostEvent, PlayerRespawnPositionEvent, ContainerLootFilledEvent, LevelHost, PlayerContainerOpenEvent, PlayerLoadFromFileEvent, ServerStoppingEvent, WorldSavedEvent, LivingDropsEvent, LivingExperienceDropEvent, PlayerLoggedOutEvent, Registrar,
     RegistrationContext, ServerHost, ServerTickEvent, ServerTickPhase,
 };
 #[allow(unused_imports)]
 use mod_api::prelude::*;
+
 
 pub(crate) const MOD_ID: &str = "share";
 /// Settings (Options > Mods > Share), each on by default.
@@ -40,8 +45,10 @@ pub(crate) mod setting {
     pub const THROW: Toggle = Toggle::on("throw");
     pub const PETS: Toggle = Toggle::on("pets");
     pub const TEAM_HIT: Toggle = Toggle::on("team_hit");
+    pub const RESPAWN: Toggle = Toggle::on("respawn");
+    pub const CHESTS: Toggle = Toggle::on("chests");
     /// Every setting, labelled `share.config.<key>`.
-    pub const ALL: [Toggle; 5] = [LOOT, REVIVE, THROW, PETS, TEAM_HIT];
+    pub const ALL: [Toggle; 7] = [LOOT, CHESTS, REVIVE, RESPAWN, THROW, PETS, TEAM_HIT];
 }
 
 /// Whether the setting `key` is on.
@@ -90,6 +97,29 @@ impl Hooks for Mod {
         Flow::Continue
     }
 
+    /// A structure chest's loot was rolled: remember who had it.
+    fn container_loot_filled(&self, _: &dyn LevelHost, event: &mut ContainerLootFilledEvent<'_>) {
+        chests::filled(event);
+    }
+
+    /// A chest opened: a roll of its table for a player who never had one.
+    fn player_container_open(&self, host: &mut dyn ServerHost, event: &mut PlayerContainerOpenEvent<'_>) {
+        chests::opened(host, event);
+    }
+
+    /// The world's folder, from a player's file: the chest claims load.
+    fn player_load_from_file(&self, _: &mut dyn ServerHost, event: &mut PlayerLoadFromFileEvent<'_>) {
+        chests::world(event.directory);
+    }
+
+    fn world_saved(&self, _: &mut dyn ServerHost, _: &mut WorldSavedEvent) {
+        chests::save();
+    }
+
+    fn server_stopping(&self, _: &mut dyn ServerHost, _: &mut ServerStoppingEvent) {
+        chests::stop();
+    }
+
     fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) -> Flow {
         retire_mark_label(host, event.entity, event.kind);
         pets::seen(host, event.entity, event.kind);
@@ -106,7 +136,7 @@ impl Hooks for Mod {
 
     fn entity_interact(&self, host: HostSide, event: &mut EntityInteractEvent<'_>) -> Option<InteractionResult> {
         match host {
-            HostSide::Server(host) => pets::interact(host, event),
+            HostSide::Server(host) => revive::interact(host, event).or_else(|| pets::interact(host, event)),
             HostSide::Client(_) => None,
         }
     }
@@ -114,6 +144,16 @@ impl Hooks for Mod {
     /// A player's health ran out: down instead, while a friend can come.
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
         if revive::death(host, event) { Flow::Cancel } else { Flow::Continue }
+    }
+
+    /// A player really died: remember the friend near them.
+    fn living_death_post(&self, host: &mut dyn ServerHost, event: &mut LivingDeathPostEvent<'_>) {
+        respawn::death(host, event.entity);
+    }
+
+    /// Respawn beside the friend they died near.
+    fn player_respawn_position(&self, host: &mut dyn ServerHost, event: &mut PlayerRespawnPositionEvent<'_>) {
+        respawn::position(host, event);
     }
 
     /// A downed player's blows do nothing.
@@ -140,11 +180,13 @@ impl Hooks for Mod {
             world::tick(host);
             loot::tick(host);
             revive::tick(host);
+            respawn::tick(host);
             pets::tick(host);
         }
     }
 
     fn player_logged_out(&self, _: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
         revive::forget(event.player);
+        respawn::forget(event.player);
     }
 }

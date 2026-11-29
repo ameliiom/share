@@ -3,10 +3,10 @@
 
 /// A downed player waits this long for a friend before dying.
 pub const DOWN_TICKS: u64 = 600;
-/// A friend sneaking next to a downed player this long revives them.
+/// A friend holding right-click on a downed player this long revives them.
 pub const REVIVE_TICKS: u32 = 60;
-/// How near (blocks) a reviving friend must be.
-pub const REVIVE_REACH: f64 = 2.0;
+/// How near (blocks) a reviving friend must be: within reach of a right-click.
+pub const REVIVE_REACH: f64 = 3.0;
 /// Health a revived player gets back.
 pub const REVIVED_HEALTH: f32 = 4.0;
 /// How far an item can be thrown to a friend.
@@ -37,7 +37,7 @@ pub enum Down {
     Dies,
 }
 
-/// One tick of a downed player: a friend sneaking near adds to the revive, none resets it;
+/// One tick of a downed player: a friend holding right-click on them adds to the revive, none resets it;
 /// a revive completes before the time runs out.
 pub fn down_tick(progress: u32, reviving: bool, now: u64, until: u64) -> Down {
     let progress = if reviving { progress + 1 } else { 0 };
@@ -112,6 +112,31 @@ pub fn follow(sitting: bool, owner_distance: Option<f64>, friend_distance: f64) 
     }
 }
 
+/// A player who died this near a friend respawns beside them.
+pub const BESIDE_REACH: f64 = 64.0;
+
+/// The first spot beside `feet` (a friend's block) that `safe` accepts: the eight blocks
+/// around them, then the sixteen one further out, each level with them, one up, then one down.
+/// Never the friend's own block.
+pub fn beside(feet: [i32; 3], safe: impl Fn([i32; 3]) -> bool) -> Option<[i32; 3]> {
+    for ring in 1..=2i32 {
+        for dy in [0, 1, -1] {
+            for dx in -ring..=ring {
+                for dz in -ring..=ring {
+                    if dx.abs().max(dz.abs()) != ring {
+                        continue;
+                    }
+                    let at = [feet[0] + dx, feet[1] + dy, feet[2] + dz];
+                    if safe(at) {
+                        return Some(at);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn three_seconds_of_sneaking_revive() {
+    fn three_seconds_of_holding_revive() {
         let mut p = 0;
         for t in 0..REVIVE_TICKS - 1 {
             match down_tick(p, true, t as u64, DOWN_TICKS) {
@@ -190,5 +215,24 @@ mod tests {
         assert_eq!(follow(false, None, 2.0), Follow::Stay);
         assert_eq!(follow(true, None, 20.0), Follow::Stay);
         assert_eq!(follow(false, None, 100.0), Follow::Stay);
+    }
+
+    #[test]
+    fn beside_takes_the_nearest_safe_spot_and_never_the_friend() {
+        let feet = [10, 64, 10];
+        let spot = beside(feet, |_| true).unwrap();
+        assert_ne!(spot, feet);
+        assert_eq!(spot[1], 64);
+        assert!((spot[0] - 10).abs() <= 1 && (spot[2] - 10).abs() <= 1);
+        // Only a spot two out and one up is safe: that one.
+        let only = [12, 65, 10];
+        assert_eq!(beside(feet, |p| p == only), Some(only));
+    }
+
+    #[test]
+    fn beside_gives_up_when_nothing_is_safe() {
+        assert_eq!(beside([0, 64, 0], |_| false), None);
+        // Three blocks away is too far.
+        assert_eq!(beside([0, 64, 0], |p| p == [3, 64, 0]), None);
     }
 }

@@ -2,10 +2,11 @@
   "share.config.loot": "Loot for each player near",
   "share.config.revive": "Revive instead of death",
   "share.config.throw": "Throw items to a friend (Q)",
-  "share.config.pets": "Pets obey both players",
+  "share.config.pets": "Your pets obey your friend, and theirs obey you",
   "share.config.team_hit": "Team hit (+25% on a mob a friend just hit)",
-  "share.down": "%s is down! Sneak next to them for 3 seconds to revive",
   "share.down.wait": "You are down: a friend can revive you (%s s left)",
-  "share.reviving": "Reviving %s: %s%%",
-  "share.revived": "%s is back up"
+  "share.config.respawn": "Respawn beside a friend you died near",
+  "share.respawned": "Back beside %s",
+  "share.config.chests": "Chest loot for each (a structure chest rolls again for your friend)",
+  "share.down.reviving": "Your friend is reviving you: %s%%"
 }

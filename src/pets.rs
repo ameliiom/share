@@ -2,7 +2,7 @@
 //! - a friend's wolf, cat or parrot sits or stands on the other player's empty-hand click and
 //!   follows them while its owner is away (the tamer stays the real owner; tamed horses are
 //!   anyone's to ride, as in vanilla). Wolves defending a friend is not in: neither a set target
-//!   nor anger made a tamed wolf fight for anyone but its owner (measured 2026-11-26);
+//!   nor anger made a tamed wolf fight for anyone but its owner (measured with two players 2026-11-26 and again 2026-11-29);
 //! - a blow on a mob a friend hit within 2 s does 25% more, never on a player or a pet.
 use crate::coop::{self, Follow};
 use crate::world;
@@ -86,6 +86,7 @@ pub fn interact(host: &mut dyn ServerHost, event: &EntityInteractEvent<'_>) -> O
 /// A player's blow: remembered for team hit.
 pub fn damaged(event: &LivingDamagePostEvent<'_>) {
     let Ok(causing) = u32::try_from(event.source.causing) else { return };
+
     if world::is_player_id(causing) {
         let now = world::now();
         with(|s| s.hits.entry(event.entity).or_default().push((causing, now)));
@@ -126,7 +127,10 @@ pub fn tick(host: &mut dyn ServerHost) {
             !v.is_empty()
         })
     });
-    if !on(&*host) || !now.is_multiple_of(10) {
+    if !on(&*host) {
+        return;
+    }
+    if !now.is_multiple_of(10) {
         return;
     }
     let pets: Vec<(u32, u128)> = with(|s| s.pets.iter().filter(|(_, (_, k))| coop::PETS.contains(&k.as_str())).map(|(id, (o, _))| (*id, *o)).collect());

@@ -26,9 +26,9 @@ const EFFECTS: [(&str, i32); 4] =
     [("minecraft:slowness", 5), ("minecraft:weakness", 9), ("minecraft:resistance", 4), ("minecraft:mining_fatigue", 4)];
 
 /// Friends holding right-click on a downed player: (friend, downed) to the tick of the last
-/// repeat. The game repeats a held use every 4 ticks, so a hold is a repeat within `HOLD`.
+/// repeat. The game repeats a held use every 4 ticks; a repeat within `HOLD` keeps the hold (room for a late packet).
 static HOLDS: Mutex<Vec<(u128, u128, u64)>> = Mutex::new(Vec::new());
-const HOLD: u64 = 6;
+const HOLD: u64 = coop::HOLD;
 
 fn holding(friend: u128, downed: u128, now: u64) -> bool {
     let mut holds = HOLDS.lock().unwrap_or_else(|e| e.into_inner());
@@ -159,7 +159,15 @@ pub fn tick(host: &mut dyn ServerHost) {
                 && f.entity().position(read).is_some_and(|q| world::distance(q, at) <= coop::REVIVE_REACH)
         });
         let (progress, until) = with(|d| d.get(&uuid).map(|x| (x.progress, x.until))).unwrap_or((0, now));
-        match coop::down_tick(progress, reviver.is_some(), now, until) {
+        let quick = reviver.is_some_and(|f| {
+            crate::kit::comforts::read(read, crate::MOD_ID, f, |tags, all| all || crate::kit::comforts::has(tags, coop::QUICK_TAG))
+        });
+        let step = match (reviver.is_some(), quick) {
+            (false, _) => 0,
+            (true, false) => 1,
+            (true, true) => coop::QUICK_STEP,
+        };
+        match coop::down_tick(progress, step, now, until) {
             Down::Waiting { progress: next } => {
                 with(|d| { if let Some(x) = d.get_mut(&uuid) { x.progress = next; } });
                 let pct = (next > 0).then(|| next * 100 / coop::REVIVE_TICKS);
@@ -174,7 +182,7 @@ pub fn tick(host: &mut dyn ServerHost) {
                 with(|d| d.remove(&uuid));
                 effects(host, p, false);
                 if let Some(living) = (&*host as &dyn Host).living(p.entity()) {
-                    living.set_health(host, coop::REVIVED_HEALTH);
+                    living.set_health(host, if quick { coop::QUICK_HEALTH } else { coop::REVIVED_HEALTH });
                 }
                 untag(host, p);
                 let _ = p.action_bar(host, Text::literal(""));

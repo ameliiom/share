@@ -8,5 +8,11 @@
   "share.config.respawn": "ترجع جنب صاحبك إذا متّ قريب منه",
   "share.respawned": "رجعت جنب %s",
   "share.config.chests": "غنيمة الصناديق لكل واحد (صندوق المباني يعطي صاحبك نصيبه)",
-  "share.down.reviving": "صاحبك ينعشك: %s%%"
+  "share.down.reviving": "صاحبك ينعشك: %s%%",
+  "share.node.quick_reviver": "منعش سريع",
+  "skills.perk.share.quick_reviver": "تنعش صاحبك الطايح في 1.5 ثانية بدل 3، ويقوم بـ8 صحة بدل 4",
+  "share.config.pets_down": "الحيوانات تطيح بدل ما تموت (60 ثانية)",
+  "share.pet.down": "حيوانك طاح: اضغط يمين عليه مطوّل خلال 60 ثانية عشان يقوم",
+  "share.pet.reviving": "جاري إنعاشه: %s%%",
+  "share.config.pet_perks": "فوايد الحيوانات (الذيب يزيد ضربتك، الببغاء يكشف الوحوش، القطوة تبعد الفانتوم)"
 }

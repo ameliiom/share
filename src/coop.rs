@@ -9,6 +9,10 @@ pub const REVIVE_TICKS: u32 = 60;
 pub const REVIVE_REACH: f64 = 3.0;
 /// Health a revived player gets back.
 pub const REVIVED_HEALTH: f32 = 4.0;
+/// Quick Reviver (a Skills Combat node, tag `share.quick_reviver`): twice as fast, twice the health.
+pub const QUICK_TAG: &str = "share.quick_reviver";
+pub const QUICK_STEP: u32 = 2;
+pub const QUICK_HEALTH: f32 = 8.0;
 /// How far an item can be thrown to a friend.
 pub const THROW_REACH: f64 = 16.0;
 /// How far a friend's body may be off the line of sight to count as aimed at.
@@ -37,10 +41,11 @@ pub enum Down {
     Dies,
 }
 
-/// One tick of a downed player: a friend holding right-click on them adds to the revive, none resets it;
-/// a revive completes before the time runs out.
-pub fn down_tick(progress: u32, reviving: bool, now: u64, until: u64) -> Down {
-    let progress = if reviving { progress + 1 } else { 0 };
+/// One tick of a downed player: a friend holding right-click on them adds `step` to the revive
+/// (1, or [`QUICK_STEP`] for a Quick Reviver), none (0) resets it; a revive completes before the
+/// time runs out.
+pub fn down_tick(progress: u32, step: u32, now: u64, until: u64) -> Down {
+    let progress = if step > 0 { progress + step } else { 0 };
     if progress >= REVIVE_TICKS {
         Down::Revived
     } else if now >= until {
@@ -137,6 +142,25 @@ pub fn beside(feet: [i32; 3], safe: impl Fn([i32; 3]) -> bool) -> Option<[i32; 3
     None
 }
 
+/// A held right-click is a repeat within this many ticks (the game repeats every 4).
+pub const HOLD: u64 = 10;
+
+/// A downed pet or mount waits this long (60 s) for a player before it dies.
+pub const PET_DOWN_TICKS: u64 = 1200;
+/// The tamed animals that go down instead of dying.
+const PETS_AND_MOUNTS: [&str; 6] =
+    ["minecraft:wolf", "minecraft:cat", "minecraft:parrot", "minecraft:horse", "minecraft:donkey", "minecraft:mule"];
+
+pub fn is_pet_or_mount(kind: &str) -> bool {
+    PETS_AND_MOUNTS.contains(&kind)
+}
+
+/// Whether a dying animal goes down instead: a tamed pet or mount, not already down, not killed
+/// by `/kill` or the void.
+pub fn pet_goes_down(kind: &str, tamed: bool, damage_type: &str, already_down: bool) -> bool {
+    is_pet_or_mount(kind) && tamed && !already_down && !FINAL.contains(&damage_type)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,23 +183,34 @@ mod tests {
     fn three_seconds_of_holding_revive() {
         let mut p = 0;
         for t in 0..REVIVE_TICKS - 1 {
-            match down_tick(p, true, t as u64, DOWN_TICKS) {
+            match down_tick(p, 1, t as u64, DOWN_TICKS) {
                 Down::Waiting { progress } => p = progress,
                 other => panic!("{other:?} at {t}"),
             }
         }
-        assert_eq!(down_tick(p, true, 59, DOWN_TICKS), Down::Revived);
+        assert_eq!(down_tick(p, 1, 59, DOWN_TICKS), Down::Revived);
+    }
+
+    #[test]
+    fn a_quick_reviver_takes_half_the_time() {
+        let mut p = 0;
+        let mut ticks = 0;
+        while let Down::Waiting { progress } = down_tick(p, QUICK_STEP, ticks, DOWN_TICKS) {
+            p = progress;
+            ticks += 1;
+        }
+        assert_eq!(ticks + 1, u64::from(REVIVE_TICKS / QUICK_STEP));
     }
 
     #[test]
     fn stepping_away_resets_the_revive() {
-        assert_eq!(down_tick(50, false, 10, DOWN_TICKS), Down::Waiting { progress: 0 });
+        assert_eq!(down_tick(50, 0, 10, DOWN_TICKS), Down::Waiting { progress: 0 });
     }
 
     #[test]
     fn thirty_seconds_alone_is_death() {
-        assert_eq!(down_tick(0, false, DOWN_TICKS, DOWN_TICKS), Down::Dies);
-        assert_eq!(down_tick(REVIVE_TICKS - 1, true, DOWN_TICKS, DOWN_TICKS), Down::Revived);
+        assert_eq!(down_tick(0, 0, DOWN_TICKS, DOWN_TICKS), Down::Dies);
+        assert_eq!(down_tick(REVIVE_TICKS - 1, 1, DOWN_TICKS, DOWN_TICKS), Down::Revived);
     }
 
     #[test]
@@ -234,5 +269,16 @@ mod tests {
         assert_eq!(beside([0, 64, 0], |_| false), None);
         // Three blocks away is too far.
         assert_eq!(beside([0, 64, 0], |p| p == [3, 64, 0]), None);
+    }
+
+    #[test]
+    fn only_tamed_pets_and_mounts_go_down() {
+        assert!(pet_goes_down("minecraft:wolf", true, "minecraft:mob_attack", false));
+        assert!(pet_goes_down("minecraft:horse", true, "minecraft:fall", false));
+        assert!(!pet_goes_down("minecraft:wolf", false, "minecraft:mob_attack", false));
+        assert!(!pet_goes_down("minecraft:zombie", true, "minecraft:mob_attack", false));
+        assert!(!pet_goes_down("minecraft:cat", true, "minecraft:generic_kill", false));
+        assert!(!pet_goes_down("minecraft:cat", true, "minecraft:out_of_world", false));
+        assert!(!pet_goes_down("minecraft:parrot", true, "minecraft:mob_attack", true));
     }
 }

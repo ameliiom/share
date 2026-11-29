@@ -8,5 +8,11 @@
   "share.config.respawn": "Respawn beside a friend you died near",
   "share.respawned": "Back beside %s",
   "share.config.chests": "Chest loot for each (a structure chest rolls again for your friend)",
-  "share.down.reviving": "Your friend is reviving you: %s%%"
+  "share.down.reviving": "Your friend is reviving you: %s%%",
+  "share.node.quick_reviver": "Quick Reviver",
+  "skills.perk.share.quick_reviver": "You bring a downed friend back in 1.5 seconds instead of 3, with 8 health instead of 4",
+  "share.config.pets_down": "Downed pets and mounts (lie down 60 s instead of dying)",
+  "share.pet.down": "Your pet is down: hold right-click on it within 60 seconds to bring it back",
+  "share.pet.reviving": "Bringing it back: %s%%",
+  "share.config.pet_perks": "Pet perks (wolf +1 attack, shoulder parrot shows mobs, cat keeps phantoms off)"
 }

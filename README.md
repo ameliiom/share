@@ -9,12 +9,16 @@ For [Horizon](https://playhorizon.dev) (Minecraft: Java Edition 26.3 in Rust). C
 - **Back beside your friend**: die with your friend within 64 blocks and you respawn beside them on safe ground instead of at your bed. Alone, or in another dimension: your bed as always.
 - **Throw to a friend**: press Q while looking at a friend (up to 16 blocks): the item goes straight into their inventory, or waits at their feet, only for them.
 - **Pets for both**: your friend's wolf, cat or parrot sits or stands when you click it with an empty hand, and follows you while its owner is away. The tamer stays its owner. A tamed wolf does not fight for its owner's friend: the game lets it take a target only from its owner (tried twice, 2026-11-26 and 2026-11-29).
+- **Quick Reviver** (a node in [Skills](https://github.com/ameliiom/skills)' Combat tree): you bring a downed friend back in 1.5 seconds instead of 3, with 8 health instead of 4.
+- **Downed pets and mounts**: a tamed wolf, cat, parrot, horse, donkey or mule whose health runs out lies down for 60 seconds instead of dying (a wolf or cat sits); either of you holds right-click on it for 3 seconds and it gets up. `/kill` and the void still kill it.
+- **Pet perks**: a tamed wolf near you (16 blocks, not sitting) gives +1 attack damage; a parrot on your shoulder makes a mob that goes for you glow for 2 seconds; a tamed cat within 32 blocks keeps phantoms off you.
 - **Team hit**: hitting a mob your friend hit in the last 2 seconds does 25% more damage.
 - Options > Mods > Share turns each one off.
 
 Pings, friend locations, health cards and hurt alerts come from [Team](https://github.com/ameliiom/team), and the minimap from [Map](https://github.com/ameliiom/map).
 
 ## Changes
+- **0.4.0**: Quick Reviver (Skills Combat node), downed pets and mounts, pet perks. A held right-click allows a late repeat.
 - **0.3.0**: chest loot for each; back beside your friend after a death; revive by holding right-click (sneak keeps the game's meaning); the downed player alone gets a line, friends see the down state on Team's card and over the player; the down effects show no HUD icons. One word for the other player: friend.
 - **0.2.1**: the J marks are retired: Team's V pings do the same (one feature, one place). A mark label left in a saved world is removed when it loads.
 - **0.2.0**: revive instead of death, throw to a friend, pets for both, team hit.

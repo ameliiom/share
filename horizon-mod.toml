@@ -1,6 +1,6 @@
 id = "share"
 name = "Share"
-version = "0.3.0"
+version = "0.4.0"
 description = "Co-op comforts: loot for each player near, revive instead of death, throw items to a friend, pets for both, team hit."
 authors = ["ameliiom"]
 license = "MIT"

@@ -33,13 +33,23 @@ fn on(host: &dyn Host) -> bool {
     crate::enabled(host, crate::setting::PETS)
 }
 
+/// A tamed animal's owner: the game's read, else its saved `Owner` (a UUID as four ints), which
+/// is all an animal loaded or summoned with its data has until the game resolves it.
+pub fn owner_of(host: &mut dyn ServerHost, e: mod_api::EntityRef) -> Option<u128> {
+    let read: &dyn Host = &*host;
+    if let Some(owner) = read.living(e).and_then(|l| l.owner(read)) {
+        return Some(owner);
+    }
+    match e.nbt(host)?.get(&"Owner".into()) {
+        Some(Tag::IntArray(v)) if v.len() == 4 => Some(v.iter().fold(0u128, |acc, part| acc << 32 | u128::from(*part as u32))),
+        _ => None,
+    }
+}
+
 /// Records `id` when it is a tamed animal with an owner.
 pub fn seen(host: &mut dyn ServerHost, id: u32, kind: &str) {
-    let read: &dyn Host = &*host;
-    let Some(living) = read.entity(id).and_then(|e| read.living(e)) else { return };
-    if living.is_tamed(read) == Some(true)
-        && let Some(owner) = living.owner(read)
-    {
+    let Some(e) = (&*host as &dyn Host).entity(id) else { return };
+    if let Some(owner) = owner_of(host, e) {
         with(|s| s.pets.insert(id, (owner, kind.to_string())));
     }
 }
@@ -55,6 +65,15 @@ pub fn gone(id: u32) {
         s.pets.remove(&id);
         s.hits.remove(&(id as i32));
     });
+}
+
+/// The tamed animals of one kind in loaded levels: (entity id, owner).
+pub fn of_kind(kind: &str) -> Vec<(u32, u128)> {
+    with(|s| s.pets.iter().filter(|(_, (_, k))| k == kind).map(|(id, (o, _))| (*id, *o)).collect())
+}
+
+pub fn is_sitting(host: &mut dyn ServerHost, id: u32) -> bool {
+    sitting(host, id)
 }
 
 fn sitting(host: &mut dyn ServerHost, id: u32) -> bool {

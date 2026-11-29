@@ -1,0 +1,21 @@
+{
+  "extends": "skills:combat",
+  "nodes": [
+    {
+      "id": "share_quick_reviver",
+      "title": "share.node.quick_reviver",
+      "icon": "minecraft:glistering_melon_slice",
+      "at": [
+        2,
+        3
+      ],
+      "cost": 3,
+      "needs": ["guard_2"],
+      "perks": [
+        {
+          "tag": "share.quick_reviver"
+        }
+      ]
+    }
+  ]
+}
